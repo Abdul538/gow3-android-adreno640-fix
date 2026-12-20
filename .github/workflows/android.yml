@@ -147,14 +147,25 @@ jobs:
         shell: bash
         run: |
           set +x
+          missing=()
+          present=0
           for name in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_KEYSTORE_BASE64; do
             if [[ -z ${!name:-} ]]; then
-              echo "Missing required GitHub secret: $name" >&2
-              exit 1
+              missing+=("$name")
+            else
+              present=$((present + 1))
+              printf '::add-mask::%s\n' "${!name}"
             fi
-            printf '::add-mask::%s\n' "${!name}"
           done
-          bash tools/android/prepare_signing.sh "$GOW3_KEYSTORE"
+          if [[ $present -eq 4 ]]; then
+            bash tools/android/prepare_signing.sh "$GOW3_KEYSTORE"
+          elif [[ $present -eq 0 ]]; then
+            echo "::warning::Signing secrets are not configured; falling back to a generated local development keystore."
+            echo "GOW3_SIGNING=0" >> "$GITHUB_ENV"
+          else
+            echo "Partially configured signing secrets; missing: ${missing[*]}" >&2
+            exit 1
+          fi
 
       - name: Download and prepare fexdroid rootfs
         shell: bash
@@ -197,7 +208,10 @@ jobs:
             --sysroot .local-deps/android/arm64-sysroot
 
       - name: Build Turnip variants
+        shell: bash -el {0}
         run: |
+          command -v glslangValidator
+          glslangValidator --version
           bash tools/android/build/build_turnip.sh main
           bash tools/android/build/build_turnip.sh gen8
 
