@@ -29,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           fetch_sub() {
-            local path="$1" url="$2" sha="$3"
+            local path="$1" url="$2" sha="$3" recursive="${4:-0}"
             if [[ -d "$path" && -n "$(ls -A "$path" 2>/dev/null)" ]]; then
               echo "Submodule already present: $path"
               return 0
@@ -41,7 +41,12 @@ jobs:
             git -C "$path" remote add origin "$url"
             git -C "$path" fetch --depth 1 origin "$sha"
             git -C "$path" checkout -q FETCH_HEAD
+            if [[ "$recursive" == "1" ]]; then
+              git -C "$path" submodule update --init --recursive --depth 1
+            fi
           }
+          # FEX is NOT linked into the Bionic runtime; test_bionic_imgui_loader.py uses its External/Vulkan-Headers.
+          fetch_sub third_party/FEX https://github.com/FEX-Emu/FEX.git fb925d6fc5cc8576bf0f9ae6978fc6d912485593 1
           fetch_sub third_party/LibAtrac9 https://github.com/Thealexbarney/LibAtrac9.git efca2e3af35562a09a9bb6deed90e45b4b824dc4
           fetch_sub gpu/third_party/fsr-vulkan https://github.com/FireBurn/FSR-Vulkan.git c64f093404125e960813f95f1996c14780f0dd69
           fetch_sub gpu/third_party/imgui https://github.com/ocornut/imgui.git f1cc2ae15e53a861a874c3034aae6798fde194ab
